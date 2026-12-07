@@ -19,48 +19,47 @@ pipeline {
         }
     }
 
-   
-post {
-    always {
-        echo 'Pipeline finished.'
-    }
+    post {
+        always {
+            echo 'Pipeline finished.'
+        }
 
-    success {
-        echo 'Pipeline executed successfully!'
-    }
+        success {
+            echo 'Pipeline executed successfully!'
+        }
 
-    failure {
-        emailext(
-            to: 'nadinehazem72@gmail.com',
-            subject: "BUILD FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-            body: """
-            Hello,
+        failure {
+            emailext(
+                to: 'nadinehazem72@gmail.com',
+                subject: "BUILD FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """
+                Hello,
 
-            Your Jenkins Pipeline has FAILED.
+                Your Jenkins Pipeline has FAILED.
 
-            Job: ${env.JOB_NAME}
-            Build Number: ${env.BUILD_NUMBER}
-            Build URL: ${env.BUILD_URL}
+                Job: ${env.JOB_NAME}
+                Build Number: ${env.BUILD_NUMBER}
+                Build URL: ${env.BUILD_URL}
 
-            Please check the console output.
-            """
-        )
-    }
+                Please check the console output.
+                """
+            )
+        }
 
-    aborted {
-        emailext(
-            to: 'nadinehazem72@gmail.com',
-            subject: "BUILD ABORTED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-            body: """
-            Hello,
+        aborted {
+            emailext(
+                to: 'nadinehazem72@gmail.com',
+                subject: "BUILD ABORTED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """
+                Hello,
 
-            Your Jenkins Pipeline was ABORTED.
+                Your Jenkins Pipeline was ABORTED.
 
-            Job: ${env.JOB_NAME}
-            Build Number: ${env.BUILD_NUMBER}
-            Build URL: ${env.BUILD_URL}
-            """
-        )
+                Job: ${env.JOB_NAME}
+                Build Number: ${env.BUILD_NUMBER}
+                Build URL: ${env.BUILD_URL}
+                """
+            )
+        }
     }
 }
-
