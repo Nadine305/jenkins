@@ -19,21 +19,48 @@ pipeline {
         }
     }
 
-    post {
-        always {
-            echo 'Pipeline finished (success, failure, or aborted).'
-        }
+   
+post {
+    always {
+        echo 'Pipeline finished.'
+    }
 
-        success {
-            echo 'Pipeline executed successfully!'
-        }
+    success {
+        echo 'Pipeline executed successfully!'
+    }
 
-        failure {
-            echo 'Pipeline failed!'
-        }
+    failure {
+        emailext(
+            to: 'nadinehazem72@gmail.com',
+            subject: "BUILD FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+            body: """
+            Hello,
 
-        aborted {
-            echo 'Pipeline was aborted!'
-        }
+            Your Jenkins Pipeline has FAILED.
+
+            Job: ${env.JOB_NAME}
+            Build Number: ${env.BUILD_NUMBER}
+            Build URL: ${env.BUILD_URL}
+
+            Please check the console output.
+            """
+        )
+    }
+
+    aborted {
+        emailext(
+            to: 'nadinehazem72@gmail.com',
+            subject: "BUILD ABORTED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+            body: """
+            Hello,
+
+            Your Jenkins Pipeline was ABORTED.
+
+            Job: ${env.JOB_NAME}
+            Build Number: ${env.BUILD_NUMBER}
+            Build URL: ${env.BUILD_URL}
+            """
+        )
     }
 }
+
