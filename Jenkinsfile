@@ -26,7 +26,8 @@ pipeline {
         }
 
         
-stage('Login to Docker Hub') {
+
+stage('Login and Push to Docker Hub') {
     steps {
         withCredentials([
             usernamePassword(
@@ -38,17 +39,13 @@ stage('Login to Docker Hub') {
             sh '''
                 echo "$DOCKER_PASS" | docker login \
                 -u "$DOCKER_USER" --password-stdin
+
+                docker tag my-nginx:latest \
+                "$DOCKER_USER/my-nginx:latest"
+
+                docker push "$DOCKER_USER/my-nginx:latest"
             '''
         }
-    }
-}
-
-stage('Push to Docker Hub') {
-    steps {
-        sh '''
-            docker tag my-nginx:latest $DOCKER_USER/my-nginx:latest
-            docker push $DOCKER_USER/my-nginx:latest
-        '''
     }
 }
 
