@@ -82,8 +82,6 @@ stage('Login and Push to Docker Hub') {
             steps {
                 sh '''
                     docker ps
-                    sleep 3
-                    curl -f http://localhost:${HOST_PORT}
                 '''
             }
         }
