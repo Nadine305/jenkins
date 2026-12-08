@@ -6,6 +6,7 @@ pipeline {
     environment {
         IMAGE_NAME = "nodejs-app"
         CONTAINER_NAME = "nodejs-container"
+        TEST_CONTAINER = "nodejs-test"
         HOST_PORT = "3002"
         APP_PORT = "3000"
     }
@@ -29,6 +30,40 @@ pipeline {
                     docker build \
                     -t ${IMAGE_NAME}:${BUILD_NUMBER} \
                     -t ${IMAGE_NAME}:latest .
+                '''
+            }
+        }
+
+        stage('Test Application') {
+            steps {
+                sh '''
+                    # Remove old test container if it exists
+                    docker rm -f ${TEST_CONTAINER} 2>/dev/null || true
+
+                    # Run test container
+                    docker run -d \
+                    --name ${TEST_CONTAINER} \
+                    ${IMAGE_NAME}:${BUILD_NUMBER}
+
+                    # Always remove test container when this script exits
+                    trap 'docker rm -f ${TEST_CONTAINER} >/dev/null 2>&1 || true' EXIT
+
+                    sleep 3
+
+                    # Check container status and logs
+                    docker ps -a --filter name=${TEST_CONTAINER}
+                    docker logs ${TEST_CONTAINER}
+
+                    # Test health endpoint
+                    docker exec ${TEST_CONTAINER} node -e "
+                    require('http').get('http://127.0.0.1:3000/health', r => {
+                        console.log('HTTP Status:', r.statusCode);
+                        process.exit(r.statusCode === 200 ? 0 : 1);
+                    }).on('error', e => {
+                        console.error(e);
+                        process.exit(1);
+                    });
+                    "
                 '''
             }
         }
@@ -62,38 +97,10 @@ pipeline {
             }
         }
 
-        stage('Test Application') {
-    steps {
-        sh '''
-            docker run -d \
-            --name nodejs-test \
-            ${IMAGE_NAME}:${BUILD_NUMBER}
-
-            sleep 3
-
-            docker ps -a --filter name=nodejs-test
-
-            docker logs nodejs-test
-
-            docker exec nodejs-test node -e "
-            require('http').get('http://127.0.0.1:3000/health', r => {
-                console.log('HTTP Status:', r.statusCode);
-                process.exit(r.statusCode === 200 ? 0 : 1);
-            }).on('error', e => {
-                console.error(e);
-                process.exit(1);
-            });
-            "
-
-            docker rm -f nodejs-test
-        '''
-    }
-}
-
         stage('Stop Old Container') {
             steps {
                 sh '''
-                    docker rm -f ${CONTAINER_NAME} || true
+                    docker rm -f ${CONTAINER_NAME} 2>/dev/null || true
                 '''
             }
         }
@@ -115,11 +122,13 @@ pipeline {
                 sh '''
                     sleep 3
 
+                    docker logs ${CONTAINER_NAME}
+
                     docker exec ${CONTAINER_NAME} node -e "
                     require('http').get('http://127.0.0.1:3000/health', r => {
                         console.log('HTTP Status:', r.statusCode);
                         process.exit(r.statusCode === 200 ? 0 : 1);
-                    }).on('error', () => process.exit(1));
+                    }).on('error', e => process.exit(1));
                     "
                 '''
             }
