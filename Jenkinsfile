@@ -63,25 +63,32 @@ pipeline {
         }
 
         stage('Test Application') {
-            steps {
-                sh '''
-                    docker run -d --rm \
-                    --name nodejs-test \
-                    ${IMAGE_NAME}:${BUILD_NUMBER}
+    steps {
+        sh '''
+            docker run -d \
+            --name nodejs-test \
+            ${IMAGE_NAME}:${BUILD_NUMBER}
 
-                    sleep 3
+            sleep 3
 
-                    docker exec nodejs-test node -e "
-                    require('http').get('http://127.0.0.1:3000/health', r => {
-                        console.log('HTTP Status:', r.statusCode);
-                        process.exit(r.statusCode === 200 ? 0 : 1);
-                    }).on('error', () => process.exit(1));
-                    "
+            docker ps -a --filter name=nodejs-test
 
-                    docker rm -f nodejs-test
-                '''
-            }
-        }
+            docker logs nodejs-test
+
+            docker exec nodejs-test node -e "
+            require('http').get('http://127.0.0.1:3000/health', r => {
+                console.log('HTTP Status:', r.statusCode);
+                process.exit(r.statusCode === 200 ? 0 : 1);
+            }).on('error', e => {
+                console.error(e);
+                process.exit(1);
+            });
+            "
+
+            docker rm -f nodejs-test
+        '''
+    }
+}
 
         stage('Stop Old Container') {
             steps {
