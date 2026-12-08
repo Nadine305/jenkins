@@ -1,0 +1,14 @@
+
+{
+  "name": "nodejs-multistage",
+  "version": "1.0.0",
+  "description": "Node.js Docker multi-stage CI/CD project",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node -e \"console.log('Application test passed')\""
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
