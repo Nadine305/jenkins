@@ -2,64 +2,51 @@
 pipeline {
     agent any
 
-    stages {
-        stage('Hello World') {
-            steps {
-                echo 'Hello World'
-            }
-        }
+    environment {
+        APP_NAME = 'web-app-nti'
+    }
 
-        stage('Run Script') {
+    stages {
+
+        stage('Build Docker Image') {
             steps {
                 sh '''
-                    chmod +x hello.sh
-                    ./hello.sh
+                    docker build -t ${APP_NAME}:${BUILD_NUMBER} .
                 '''
             }
         }
-    }
 
-    post {
-        always {
-            echo 'Pipeline finished.'
+        stage('Push Docker Image') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'docker',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+
+                        docker tag ${APP_NAME}:${BUILD_NUMBER} ${DOCKER_USERNAME}/${APP_NAME}:${BUILD_NUMBER}
+
+                        docker push ${DOCKER_USERNAME}/${APP_NAME}:${BUILD_NUMBER}
+
+                    '''
+                }
+            }
         }
 
-        success {
-            echo 'Pipeline executed successfully!'
-        }
+        stage('Run Docker Container') {
+            steps {
+                sh '''
+                    docker rm -f ${APP_NAME} || true
 
-        failure {
-            emailext(
-                to: 'nadinehazem72@gmail.com',
-                subject: "BUILD FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                body: """
-                Hello,
+                    docker run --name ${APP_NAME} -p 5000:5000 -d ${APP_NAME}:${BUILD_NUMBER}
 
-                Your Jenkins Pipeline has FAILED.
-
-                Job: ${env.JOB_NAME}
-                Build Number: ${env.BUILD_NUMBER}
-                Build URL: ${env.BUILD_URL}
-
-                Please check the console output.
-                """
-            )
-        }
-
-        aborted {
-            emailext(
-                to: 'nadinehazem72@gmail.com',
-                subject: "BUILD ABORTED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                body: """
-                Hello,
-
-                Your Jenkins Pipeline was ABORTED.
-
-                Job: ${env.JOB_NAME}
-                Build Number: ${env.BUILD_NUMBER}
-                Build URL: ${env.BUILD_URL}
-                """
-            )
+                    docker ps
+                '''
+            }
         }
     }
 }
