@@ -3,50 +3,92 @@ pipeline {
     agent any
 
     environment {
-        APP_NAME = 'web-app-nti'
+        APP_NAME = 'new-app'
     }
 
     stages {
 
+        stage('Checkout') {
+            steps {
+                echo "Building GitHub branch: ${BRANCH_NAME}"
+                checkout scm
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 sh '''
-                    docker build -t ${APP_NAME}:${BUILD_NUMBER} .
+                    docker build -t "$APP_NAME:$BUILD_NUMBER" .
                 '''
             }
         }
 
-        stage('Push Docker Image') {
+        stage('Push to Docker Hub') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'docker-token',
-                        usernameVariable: 'DOCKER_USERNAME',
-                        passwordVariable: 'DOCKER_PASSWORD'
-                    )
-                ]) {
-                    sh '''
-                        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                script {
 
-                        docker tag ${APP_NAME}:${BUILD_NUMBER} ${DOCKER_USERNAME}/${APP_NAME}:${BUILD_NUMBER}
+                    def imageRepo = ''
 
-                        docker push ${DOCKER_USERNAME}/${APP_NAME}:${BUILD_NUMBER}
+                    if (BRANCH_NAME == 'dev') {
+                        imageRepo = 'new-app-dev'
+                    } 
+                    else if (BRANCH_NAME == 'stage') {
+                        imageRepo = 'new-app-stage'
+                    } 
+                    else if (BRANCH_NAME == 'prod') {
+                        imageRepo = 'new-app-prod'
+                    } 
+                    else {
+                        error("Unsupported branch: ${BRANCH_NAME}")
+                    }
 
-                    '''
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'docker',
+                            usernameVariable: 'DOCKER_USERNAME',
+                            passwordVariable: 'DOCKER_PASSWORD'
+                        )
+                    ]) {
+
+                        withEnv(["IMAGE_REPO=${imageRepo}"]) {
+
+                            sh '''
+                                set -e
+
+                                echo "$DOCKER_PASSWORD" | docker login \
+                                    -u "$DOCKER_USERNAME" \
+                                    --password-stdin
+
+                                FULL_IMAGE="$DOCKER_USERNAME/$IMAGE_REPO"
+
+                                # Create branch-specific latest tag
+                                docker tag "$APP_NAME:$BUILD_NUMBER" \
+                                    "$FULL_IMAGE:latest"
+
+                                # Create build-number tag
+                                docker tag "$APP_NAME:$BUILD_NUMBER" \
+                                    "$FULL_IMAGE:$BUILD_NUMBER"
+
+                                # Push both tags
+                                docker push "$FULL_IMAGE:latest"
+                                docker push "$FULL_IMAGE:$BUILD_NUMBER"
+
+                                docker logout
+                            '''
+                        }
+                    }
                 }
             }
         }
+    }
 
-        stage('Run Docker Container') {
-            steps {
-                sh '''
-                    docker rm -f ${APP_NAME} || true
+    post {
+        success {
+            echo "SUCCESS: ${BRANCH_NAME} image pushed to Docker Hub!"
+        }
 
-                    docker run --name ${APP_NAME} -p 5000:5000 -d ${APP_NAME}:${BUILD_NUMBER}
-
-                    docker ps
-                '''
-            }
+        failure {
+            echo "FAILED: ${BRANCH_NAME} pipeline"
         }
     }
 }
